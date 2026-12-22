@@ -13,16 +13,16 @@ local win_global
 
 function run_command_with_window(command)
 	-- If we are already running a command then return
-	if cmd_with_window_running then return end
+	if cmd_with_window_running then
+		return
+	end
 	cmd_with_window_running = true
 
-	if win_global ~= nil then
-		if vim.api.nvim_win_is_valid(win_global) then
-			vim.api.nvim_win_close(win_global, true)
-		end
+	if win_global ~= nil and vim.api.nvim_win_is_valid(win_global) then
+		vim.api.nvim_win_close(win_global, true)
 	end
 
-	-- The data that we get from stdout and sdterr
+	-- The data that we get from stdout and stderr
 	local output_lines = {}
 
 	-- The time for the box to dissapear
@@ -46,36 +46,35 @@ function run_command_with_window(command)
 	end
 
 	local buf = vim.api.nvim_create_buf(false, true)
-
 	local win
 
 	-- Create floating window
-	local init_window = function ()
+	local init_window = function()
 		win = vim.api.nvim_open_win(buf, false, {
 			relative = "editor",
 			row = 0,
 			col = 0,
-			width= 1,
+			width = 1,
 			height = 1,
 			style = "minimal",
 			border = "rounded",
 		})
 
 		-- Make the window a little transparent
-		vim.api.nvim_win_set_option(win, "winblend", 10)
+		vim.api.nvim_set_option_value("winblend", 10, { win = win })
 
 		win_global = win
 	end
 
 	-- Close function
 	local function close_float()
-  	if vim.api.nvim_win_is_valid(win) then
-    	vim.api.nvim_win_close(win, true)
-  	end
+		if win and vim.api.nvim_win_is_valid(win) then
+			vim.api.nvim_win_close(win, true)
+		end
 	end
 
 	-- Map <Esc> to close it
-	vim.keymap.set('n', '<Esc>', close_float, { noremap = true, silent = true})
+	vim.keymap.set("n", "<Esc>", close_float, { noremap = true, silent = true })
 
 	-- Update the windows config and the buffers content
 	local update_window = function()
@@ -93,7 +92,7 @@ function run_command_with_window(command)
 		height = math.max(height, 1)
 
 		-- If the window isnt inited then init it
-		if not win then
+		if not win or not vim.api.nvim_win_is_valid(win) then
 			init_window()
 		end
 
@@ -109,7 +108,7 @@ function run_command_with_window(command)
 		})
 
 		-- Scroll to bottom in the window
-    local line_count = vim.api.nvim_buf_line_count(buf)
+		local line_count = vim.api.nvim_buf_line_count(buf)
 		vim.api.nvim_win_set_cursor(win, { line_count, 0 })
 	end
 

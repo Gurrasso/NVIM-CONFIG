@@ -1,9 +1,13 @@
 return {
   "nvim-telescope/telescope.nvim",
-  branch = "0.1.x",
   dependencies = {
     "nvim-lua/plenary.nvim",
-    "nvim-telescope/telescope-fzf-native.nvim",
+    {
+      "nvim-telescope/telescope-fzf-native.nvim",
+      build = vim.fn.has("win32") == 1
+          and "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release"
+        or "make",
+    },
     "nvim-tree/nvim-web-devicons",
     "folke/todo-comments.nvim",
   },
@@ -36,6 +40,7 @@ return {
       },
     })
 
+    pcall(telescope.load_extension, "fzf")
 
     -- set keymaps
     local keymap = vim.keymap -- for conciseness

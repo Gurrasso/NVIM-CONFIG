@@ -7,8 +7,8 @@ return {
     { "folke/neodev.nvim", opts = {} },
   },
   config = function()
-    local mason_lspconfig = require("mason-lspconfig")
     local cmp_nvim_lsp = require("cmp_nvim_lsp")
+    local mason_lspconfig = require("mason-lspconfig")
     local keymap = vim.keymap
 
     vim.api.nvim_create_autocmd("LspAttach", {
@@ -44,10 +44,22 @@ return {
         keymap.set("n", "<leader>d", vim.diagnostic.open_float, opts)
 
         opts.desc = "Go to previous diagnostic"
-        keymap.set("n", "[d", vim.diagnostic.goto_prev, opts)
+        keymap.set("n", "[d", function()
+          if vim.diagnostic.jump then
+            vim.diagnostic.jump({ count = -1, float = true })
+          else
+            vim.diagnostic.goto_prev()
+          end
+        end, opts)
 
         opts.desc = "Go to next diagnostic"
-        keymap.set("n", "]d", vim.diagnostic.goto_next, opts)
+        keymap.set("n", "]d", function()
+          if vim.diagnostic.jump then
+            vim.diagnostic.jump({ count = 1, float = true })
+          else
+            vim.diagnostic.goto_next()
+          end
+        end, opts)
 
         opts.desc = "Show documentation for what is under cursor"
         keymap.set("n", "K", vim.lsp.buf.hover, opts)
@@ -60,17 +72,24 @@ return {
     -- used to enable autocompletion (assign to every lsp server config)
     local capabilities = cmp_nvim_lsp.default_capabilities()
 
-    -- Change the Diagnostic symbols in the sign column (gutter)
-    -- (not in youtube nvim video)
+    -- Change diagnostic symbols in the sign column (gutter)
     local signs = { Error = " ", Warn = " ", Hint = "󰠠 ", Info = " " }
-    for type, icon in pairs(signs) do
-      local hl = "DiagnosticSign" .. type
-      vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
-    end
+    vim.diagnostic.config({
+      signs = {
+        text = {
+          [vim.diagnostic.severity.ERROR] = signs.Error,
+          [vim.diagnostic.severity.WARN] = signs.Warn,
+          [vim.diagnostic.severity.HINT] = signs.Hint,
+          [vim.diagnostic.severity.INFO] = signs.Info,
+        },
+      },
+    })
 
+    vim.lsp.config("*", {
+      capabilities = capabilities,
+    })
 
     vim.lsp.config("lua_ls", {
-      capabilities = capabilities,
       settings = {
         Lua = {
           diagnostics = {
@@ -81,6 +100,7 @@ return {
               [vim.fn.expand("$VIMRUNTIME/lua")] = true,
               [vim.fn.stdpath("config") .. "/lua"] = true,
             },
+            checkThirdParty = false,
           },
           completion = {
             callSnippet = "Replace",
@@ -89,17 +109,18 @@ return {
       },
     })
 
-    vim.lsp.config("ols", {
-      capabilities = capabilities,
-    })
+    vim.lsp.config("ols", {})
+    vim.lsp.config("ts_ls", {})
+    vim.lsp.config("pyright", {})
+    vim.lsp.config("clangd", {})
+    vim.lsp.config("bashls", {})
 
-		vim.lsp.config("ts_ls", {
-      capabilities = capabilities,
-    })
-
-		vim.lsp.config("pywright", {
-      capabilities = capabilities,
-    })
+    -- Only enable servers that are actually installed by Mason
+    local installed_servers = mason_lspconfig.get_installed_servers()
+    local configured_servers = { "lua_ls", "ols", "ts_ls", "pyright", "clangd", "bashls" }
+    vim.lsp.enable(vim.tbl_filter(function(name)
+      return vim.tbl_contains(installed_servers, name)
+    end, configured_servers))
   end,
 }
 

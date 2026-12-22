@@ -6,31 +6,38 @@
 
 local json = vim.fn.json_decode
 local encode = vim.fn.json_encode
+local uv = vim.uv or vim.loop
 
 local trust_file = vim.fn.stdpath("config") .. "/trusted_configs.json"
 
 -- Load trusted configs from json
 local function load_trusted_configs()
-  local ok, content = pcall(vim.fn.readfile, trust_file)
-  if not ok or not content then return {} end
+	local ok, content = pcall(vim.fn.readfile, trust_file)
+	if not ok or not content or #content == 0 then
+		return {}
+	end
 
-  local success, parsed = pcall(function()
+	local success, parsed = pcall(function()
 		return json(table.concat(content, "\n"))
 	end)
 
-	return success and parsed or {}
+	if success and type(parsed) == "table" then
+		return parsed
+	end
+
+	return {}
 end
 
 -- Save trusted configs to json
 local function save_trusted_configs(configs)
 	local data = encode(configs)
-  local f = io.open(trust_file, "w")
-  if f then
-    f:write(data)
-    f:close()
-  else
-    vim.notify("Failed to write trusted config file", vim.log.levels.ERROR)
-  end
+	local f = io.open(trust_file, "w")
+	if f then
+		f:write(data)
+		f:close()
+	else
+		vim.notify("Failed to write trusted config file", vim.log.levels.ERROR)
+	end
 end
 
 -- Run a file and print an error
@@ -45,18 +52,17 @@ local check_configs = function()
 	-- Get current working directory when nvim starts
 	local cwd = vim.fn.getcwd()
 	-- Will check the dir where we launched nvim and the parent dir of where we launched nvim
-	local files_to_check_relative = { "/.nvim.lua","/../.nvim.lua" }
+	local files_to_check_relative = { "/.nvim.lua", "/../.nvim.lua" }
 	local trusted_configs = load_trusted_configs()
 
 	-- Loop through the files to check
 	for _, file_to_check_relative in ipairs(files_to_check_relative) do
-
 		-- Get the full path of the file to check and normalize it
-		local file_to_check = vim.loop.fs_realpath(cwd.. file_to_check_relative)
+		local file_to_check = uv.fs_realpath(cwd .. file_to_check_relative)
 
 		-- Check if a file exists and ask if we want to run it
-		if vim.fn.filereadable(file_to_check) == 1 then
-				-- Checks if its already trusted
+		if file_to_check and vim.fn.filereadable(file_to_check) == 1 then
+			-- Checks if its already trusted
 			if trusted_configs[file_to_check] then
 				run_file(file_to_check)
 			else
@@ -64,9 +70,9 @@ local check_configs = function()
 					-- y or no input("") will run it
 					-- t will add it to the trusted configs and run it
 					-- anything else will not run it
-					if input and (vim.fn.tolower(input) == "y" or input == "") then
+					if input and (input:lower() == "y" or input == "") then
 						run_file(file_to_check)
-					elseif input and vim.fn.tolower(input) == "t" then
+					elseif input and input:lower() == "t" then
 						trusted_configs[file_to_check] = true
 						save_trusted_configs(trusted_configs)
 						run_file(file_to_check)
@@ -153,21 +159,21 @@ vim.api.nvim_create_user_command("ListTrustedConfigs", function()
 
 	-- Update the buffer content
 	local update_buffers = function()
-  	vim.api.nvim_buf_set_option(buf, "modifiable", true)
+		vim.api.nvim_set_option_value("modifiable", true, { buf = buf })
 
-		-- If there isnt any configs then we say so 
+		-- If there isnt any configs then we say so
 		if #display_lines - def_lines == 0 then
 			vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "No trusted configs found." })
 		else
-			vim.api.nvim_buf_set_lines(buf, 0, -1, false,	display_lines)
+			vim.api.nvim_buf_set_lines(buf, 0, -1, false, display_lines)
 		end
 
-  	vim.api.nvim_buf_set_option(buf, "modifiable", false)
+		vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
 	end
 
 	update_buffers()
 
-  vim.api.nvim_buf_set_option(buf, "bufhidden", "wipe")
+	vim.api.nvim_set_option_value("bufhidden", "wipe", { buf = buf })
 
   -- Close with <Esc>
   vim.keymap.set("n", "<Esc>", function()

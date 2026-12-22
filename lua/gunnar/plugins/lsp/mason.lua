@@ -4,12 +4,8 @@ return {
     "williamboman/mason-lspconfig.nvim",
   },
   config = function()
-    -- import mason
     local mason = require("mason")
-
-    -- import mason-lspconfig
     local mason_lspconfig = require("mason-lspconfig")
-
 
     -- enable mason and configure icons
     mason.setup({
@@ -28,11 +24,12 @@ return {
         "ols",
         "lua_ls",
         "pyright",
-				"ts_ls",
-				"clangd"
+        "ts_ls",
+        "clangd",
+        "bashls",
       },
-
-      automatic_installation = true,
+      -- automatically enable installed servers via vim.lsp.enable()
+      automatic_enable = true,
     })
   end,
 }
